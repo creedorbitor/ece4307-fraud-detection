@@ -1,0 +1,16 @@
+# Local/secrets
+infra/.env
+infra/.state.sh
+infra/tmp/
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+test-results.xml
+response.json
+
+# Local test output
+*.log

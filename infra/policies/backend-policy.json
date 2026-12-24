@@ -1,0 +1,83 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ArtifactBucketAccess",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::__ARTIFACT_BUCKET__",
+      "Condition": {"StringLike": {"s3:prefix": ["app/*"]}}
+    },
+    {
+      "Sid": "ArtifactObjectAccess",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": "arn:aws:s3:::__ARTIFACT_BUCKET__/app/*"
+    },
+    {
+      "Sid": "EcrLogin",
+      "Effect": "Allow",
+      "Action": ["ecr:GetAuthorizationToken"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "EcrPushPull",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:GetDownloadUrlForLayer",
+        "ecr:BatchGetImage",
+        "ecr:PutImage",
+        "ecr:InitiateLayerUpload",
+        "ecr:UploadLayerPart",
+        "ecr:CompleteLayerUpload"
+      ],
+      "Resource": "arn:aws:ecr:__REGION__:__ACCOUNT_ID__:repository/__ECR_REPO__"
+    },
+    {
+      "Sid": "DynamoDbAppTables",
+      "Effect": "Allow",
+      "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query", "dynamodb:Scan", "dynamodb:DescribeTable"],
+      "Resource": [
+        "arn:aws:dynamodb:__REGION__:__ACCOUNT_ID__:table/__PROJECT__-customers",
+        "arn:aws:dynamodb:__REGION__:__ACCOUNT_ID__:table/__PROJECT__-transactions",
+        "arn:aws:dynamodb:__REGION__:__ACCOUNT_ID__:table/__PROJECT__-alerts"
+      ]
+    },
+    {
+      "Sid": "CloudWatchLogsRead",
+      "Effect": "Allow",
+      "Action": ["logs:DescribeLogGroups", "logs:DescribeLogStreams", "logs:FilterLogEvents", "logs:GetLogEvents", "cloudwatch:GetMetricData", "cloudwatch:ListMetrics"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "StartSessionOnManagedDocuments",
+      "Effect": "Allow",
+      "Action": ["ssm:StartSession"],
+      "Resource": [
+        "arn:aws:ssm:__REGION__::document/AWS-StartPortForwardingSessionToRemoteHost",
+        "arn:aws:ssm:__REGION__::document/AWS-StartPortForwardingSession",
+        "arn:aws:ssm:__REGION__::document/AWS-StartSSHSession"
+      ]
+    },
+    {
+      "Sid": "StartSessionOnProjectInstances",
+      "Effect": "Allow",
+      "Action": ["ssm:StartSession"],
+      "Resource": "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:instance/*",
+      "Condition": {"StringEquals": {"ssm:resourceTag/Project": "__PROJECT__"}}
+    },
+    {
+      "Sid": "EndOwnSessions",
+      "Effect": "Allow",
+      "Action": ["ssm:TerminateSession", "ssm:ResumeSession"],
+      "Resource": "arn:aws:ssm:__REGION__:__ACCOUNT_ID__:session/${aws:username}-*"
+    },
+    {
+      "Sid": "DescribeInstancesForSsm",
+      "Effect": "Allow",
+      "Action": ["ec2:DescribeInstances"],
+      "Resource": "*"
+    }
+  ]
+}

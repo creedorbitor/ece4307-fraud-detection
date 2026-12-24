@@ -1,0 +1,62 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReadAppArtifact",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject"],
+      "Resource": "arn:aws:s3:::__ARTIFACT_BUCKET__/app/*"
+    },
+    {
+      "Sid": "ListAppArtifactPrefix",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": "arn:aws:s3:::__ARTIFACT_BUCKET__",
+      "Condition": {"StringLike": {"s3:prefix": ["app/*"]}}
+    },
+    {
+      "Sid": "EcrLoginAndPull",
+      "Effect": "Allow",
+      "Action": ["ecr:GetAuthorizationToken"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "EcrPullImage",
+      "Effect": "Allow",
+      "Action": [
+        "ecr:BatchCheckLayerAvailability",
+        "ecr:GetDownloadUrlForLayer",
+        "ecr:BatchGetImage"
+      ],
+      "Resource": "arn:aws:ecr:__REGION__:__ACCOUNT_ID__:repository/__ECR_REPO__"
+    },
+    {
+      "Sid": "FraudTablesAccess",
+      "Effect": "Allow",
+      "Action": ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Query", "dynamodb:Scan", "dynamodb:DescribeTable"],
+      "Resource": [
+        "arn:aws:dynamodb:__REGION__:__ACCOUNT_ID__:table/__PROJECT__-customers",
+        "arn:aws:dynamodb:__REGION__:__ACCOUNT_ID__:table/__PROJECT__-transactions",
+        "arn:aws:dynamodb:__REGION__:__ACCOUNT_ID__:table/__PROJECT__-alerts"
+      ]
+    },
+    {
+      "Sid": "SendFraudAlerts",
+      "Effect": "Allow",
+      "Action": ["sqs:SendMessage"],
+      "Resource": "__ALERT_QUEUE_ARN__"
+    },
+    {
+      "Sid": "WriteApiLogs",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"],
+      "Resource": "arn:aws:logs:__REGION__:__ACCOUNT_ID__:log-group:/fraud/api:*"
+    },
+    {
+      "Sid": "DescribeLogGroupsForDockerDriver",
+      "Effect": "Allow",
+      "Action": ["logs:DescribeLogGroups"],
+      "Resource": "*"
+    }
+  ]
+}

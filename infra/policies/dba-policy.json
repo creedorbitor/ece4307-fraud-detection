@@ -1,0 +1,61 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DynamoDbTablesAndData",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:DescribeTable",
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:Query",
+        "dynamodb:Scan",
+        "dynamodb:DescribeContinuousBackups",
+        "dynamodb:ListBackups",
+        "dynamodb:CreateBackup"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:__REGION__:__ACCOUNT_ID__:table/__PROJECT__-customers",
+        "arn:aws:dynamodb:__REGION__:__ACCOUNT_ID__:table/__PROJECT__-transactions",
+        "arn:aws:dynamodb:__REGION__:__ACCOUNT_ID__:table/__PROJECT__-alerts"
+      ]
+    },
+    {
+      "Sid": "DynamoDbListTables",
+      "Effect": "Allow",
+      "Action": ["dynamodb:ListTables"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "StartSessionOnManagedDocuments",
+      "Effect": "Allow",
+      "Action": ["ssm:StartSession"],
+      "Resource": [
+        "arn:aws:ssm:__REGION__::document/AWS-StartPortForwardingSessionToRemoteHost",
+        "arn:aws:ssm:__REGION__::document/AWS-StartPortForwardingSession",
+        "arn:aws:ssm:__REGION__::document/AWS-StartSSHSession"
+      ]
+    },
+    {
+      "Sid": "StartSessionOnlyOnJumpServerInstances",
+      "Effect": "Allow",
+      "Action": ["ssm:StartSession"],
+      "Resource": "arn:aws:ec2:__REGION__:__ACCOUNT_ID__:instance/*",
+      "Condition": {"StringEquals": {"ssm:resourceTag/Tier": "JumpServer"}}
+    },
+    {
+      "Sid": "EndOwnSessions",
+      "Effect": "Allow",
+      "Action": ["ssm:TerminateSession", "ssm:ResumeSession"],
+      "Resource": "arn:aws:ssm:__REGION__:__ACCOUNT_ID__:session/${aws:username}-*"
+    },
+    {
+      "Sid": "DescribeForSsmAndLogs",
+      "Effect": "Allow",
+      "Action": ["ec2:DescribeInstances", "logs:DescribeLogGroups", "logs:DescribeLogStreams", "logs:FilterLogEvents", "logs:GetLogEvents"],
+      "Resource": "*"
+    }
+  ]
+}

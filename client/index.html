@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FraudShield — Real-Time Fraud Detection Console</title>
+<style>
+  :root {
+    --navy: #0b1f3a;
+    --navy-2: #132d52;
+    --bg: #f4f7fb;
+    --card: #ffffff;
+    --line: #dce5f0;
+    --muted: #5c6b82;
+    --cyan: #00a8c6;
+    --red: #e5484d;
+    --green: #1a9d63;
+    --amber: #d98a00;
+    --shadow: 0 10px 30px rgba(11, 31, 58, 0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--navy);
+    font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  header {
+    background: linear-gradient(120deg, var(--navy), #10335e 65%, #0c4a6e);
+    color: #fff; padding: 22px 32px; display: flex; align-items: center; gap: 16px;
+  }
+  .logo {
+    width: 42px; height: 42px; border-radius: 12px; background: var(--cyan);
+    display: grid; place-items: center; font-weight: 800; font-size: 20px; color: var(--navy);
+  }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+  header p { margin: 3px 0 0; font-size: 12px; color: #b9d7ef; }
+  .badge {
+    margin-left: auto; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25);
+    padding: 6px 12px; border-radius: 999px; font-size: 12px;
+  }
+  main { max-width: 1180px; margin: 24px auto 60px; padding: 0 20px; display: grid; gap: 20px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 20px 22px; box-shadow: var(--shadow);
+  }
+  .card h2 { margin: 0 0 4px; font-size: 16px; }
+  .card .sub { color: var(--muted); font-size: 12.5px; margin: 0 0 14px; }
+  .grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 20px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  input, select {
+    width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+    font-size: 14px; color: var(--navy); background: #fbfdff; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,168,198,.14); }
+  .field { margin-bottom: 12px; }
+  .btn {
+    border: 0; border-radius: 10px; padding: 11px 16px; font-weight: 700; cursor: pointer;
+    background: var(--cyan); color: #03222c; font-size: 14px;
+  }
+  .btn:hover { filter: brightness(1.04); }
+  .btn.secondary { background: #e8f1fb; color: var(--navy); }
+  .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--navy); }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .result {
+    border-radius: 14px; padding: 16px 18px; border: 1px dashed var(--line);
+    background: #f8fbff; min-height: 160px;
+  }
+  .decision { font-size: 26px; font-weight: 800; letter-spacing: .5px; margin: 2px 0 6px; }
+  .APPROVE { color: var(--green); }
+  .CHALLENGE { color: var(--amber); }
+  .DECLINE { color: var(--red); }
+  .pill {
+    display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px;
+    font-weight: 700; margin: 2px 4px 2px 0; background: #eaf2fc; color: var(--navy-2);
+  }
+  .pill.red { background: #fdeaea; color: #a61b1f; }
+  .pill.green { background: #e6f6ee; color: #0b6b43; }
+  .pill.amber { background: #fff3d9; color: #8a5600; }
+  .kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+  .kv div { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .kv b { display: block; font-size: 16px; }
+  .kv span { font-size: 11px; color: var(--muted); }
+  .api-bar { display: flex; gap: 8px; align-items: end; margin-bottom: 14px; }
+  .api-bar .field { flex: 1; margin: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px 6px; border-bottom: 1px solid #eef3f9; vertical-align: top; }
+  .mono { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 12px; }
+  .muted { color: var(--muted); }
+  .err { color: var(--red); font-weight: 600; }
+  .footnote { font-size: 11.5px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">FS</div>
+  <div>
+    <h1>FraudShield — Real-Time Fraud Detection Console</h1>
+    <p>ECE4307 Cloud Computing · Case Study #2 · Client mock application</p>
+  </div>
+  <div class="badge">Scoring target &lt; 50 ms</div>
+</header>
+
+<main>
+  <div class="card">
+    <h2>API endpoint</h2>
+    <p class="sub">Point the client at your ALB DNS name / Cloudflare hostname. Saved in this browser only.</p>
+    <div class="api-bar">
+      <div class="field">
+        <label for="apiBase">API base URL</label>
+        <input id="apiBase" class="mono" placeholder="https://api.example.com" />
+      </div>
+      <button class="btn secondary" id="saveApi">Save &amp; refresh</button>
+      <button class="btn ghost" id="refreshBtn">Refresh history</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Submit a test authorization</h2>
+      <p class="sub">Card tokens map to seeded customer profiles in DynamoDB (fraud-customers).</p>
+      <form id="txnForm">
+        <div class="field">
+          <label for="card">Card token</label>
+          <select id="card">
+            <option value="tok_visa_4242">tok_visa_4242 — CUST-1001 · US · low risk · avg $45</option>
+            <option value="tok_mc_5555">tok_mc_5555 — CUST-1002 · US · medium risk · avg $120</option>
+            <option value="tok_amex_9001">tok_amex_9001 — CUST-1003 · GB · low risk · avg £200</option>
+            <option value="tok_highrisk_7777">tok_highrisk_7777 — CUST-1004 · US · high risk · avg $30</option>
+            <option value="tok_unknown_0000">tok_unknown_0000 — unknown / stolen card</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="amount">Amount</label>
+            <input id="amount" type="number" step="0.01" min="0.01" value="24.99" required />
+          </div>
+          <div class="field">
+            <label for="currency">Currency</label>
+            <select id="currency"><option>USD</option><option>GBP</option><option>EUR</option><option>EGP</option></select>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="country">Merchant country</label>
+            <input id="country" maxlength="2" value="US" required />
+          </div>
+          <div class="field">
+            <label for="ipCountry">IP country (optional)</label>
+            <input id="ipCountry" maxlength="2" placeholder="US" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="channel">Channel</label>
+            <select id="channel"><option value="pos">POS (card present)</option><option value="online">Online (card not present)</option><option value="atm">ATM</option><option value="contactless">Contactless</option></select>
+          </div>
+          <div class="field">
+            <label for="category">Merchant category</label>
+            <select id="category">
+              <option value="grocery">Grocery</option>
+              <option value="retail">Retail</option>
+              <option value="electronics">Electronics</option>
+              <option value="travel">Travel</option>
+              <option value="crypto">Crypto</option>
+              <option value="gambling">Gambling</option>
+              <option value="gift_cards">Gift cards</option>
+              <option value="wire_transfer">Wire transfer</option>
+            </select>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" type="submit">Score transaction</button>
+          <button class="btn ghost" type="button" data-preset="safe">Preset: safe $24.99</button>
+          <button class="btn ghost" type="button" data-preset="challenge">Preset: crypto $500</button>
+          <button class="btn ghost" type="button" data-preset="fraud">Preset: fraud $1,800</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Decision</h2>
+      <p class="sub">Risk thresholds: &lt; 0.45 approve · 0.45–0.69 challenge · ≥ 0.70 decline.</p>
+      <div id="result" class="result">
+        <div class="muted">Submit a transaction or choose a preset to see the live decision.</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Recent decisions</h2>
+    <p class="sub">Latest records from GET /v1/decisions (card tokens are masked).</p>
+    <div style="overflow-x:auto">
+      <table>
+        <thead>
+          <tr><th>Time</th><th>Transaction</th><th>Card</th><th>Amount</th><th>Decision</th><th>Score</th><th>Latency</th><th>Reasons</th></tr>
+        </thead>
+        <tbody id="history">
+          <tr><td colspan="8" class="muted">No data loaded yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="footnote">Prototype · ECE4307 Cloud Computing · FraudShield</p>
+</main>
+
+<script>
+  const PLACEHOLDER = "__API_BASE_URL__";
+  const stored = localStorage.getItem("fraudApiBase");
+  const defaultBase = PLACEHOLDER.startsWith("__") ? "http://localhost:8000" : PLACEHOLDER;
+  let apiBase = (stored || defaultBase).replace(/\/+$/, "");
+
+  const $ = (id) => document.getElementById(id);
+  $("apiBase").value = apiBase;
+
+  $("saveApi").addEventListener("click", () => {
+    apiBase = $("apiBase").value.trim().replace(/\/+$/, "");
+    localStorage.setItem("fraudApiBase", apiBase);
+    loadHistory();
+  });
+  $("refreshBtn").addEventListener("click", loadHistory);
+
+  const presets = {
+    safe: { card: "tok_visa_4242", amount: "24.99", currency: "USD", country: "US", ip: "", channel: "pos", category: "grocery" },
+    challenge: { card: "tok_mc_5555", amount: "500.00", currency: "USD", country: "US", ip: "", channel: "online", category: "crypto" },
+    fraud: { card: "tok_highrisk_7777", amount: "1800.00", currency: "USD", country: "NG", ip: "NG", channel: "online", category: "gift_cards" },
+  };
+  document.querySelectorAll("[data-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const p = presets[btn.dataset.preset];
+      $("card").value = p.card; $("amount").value = p.amount; $("currency").value = p.currency;
+      $("country").value = p.country; $("ipCountry").value = p.ip; $("channel").value = p.channel; $("category").value = p.category;
+    });
+  });
+
+  function pillClass(decision) {
+    return decision === "approve" ? "green" : decision === "decline" ? "red" : "amber";
+  }
+
+  function renderResult(data) {
+    const cls = (data.decision || "").toUpperCase();
+    const reasons = (data.reasons || []).map((r) => `<span class="pill">${r}</span>`).join("");
+    $("result").innerHTML = `
+      <div class="muted" style="font-size:12px">Decision for <span class="mono">${data.transaction_id || ""}</span></div>
+      <div class="decision ${cls}">${cls}</div>
+      <div>${reasons}</div>
+      <div class="kv">
+        <div><b>${Number(data.risk_score).toFixed(3)}</b><span>risk score</span></div>
+        <div><b>${Number(data.latency_ms).toFixed(2)} ms</b><span>server latency</span></div>
+        <div><b>${data.alert_enqueued ? "Yes" : "No"}</b><span>alert queued</span></div>
+      </div>`;
+  }
+
+  $("txnForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const payload = {
+      card_token: $("card").value,
+      amount: parseFloat($("amount").value),
+      currency: $("currency").value,
+      country: $("country").value.toUpperCase(),
+      channel: $("channel").value,
+      merchant_category: $("category").value,
+      merchant_id: "M-WEB-001",
+    };
+    const ip = $("ipCountry").value.trim().toUpperCase();
+    if (ip) payload.ip_country = ip;
+
+    $("result").innerHTML = `<div class="muted">Scoring…</div>`;
+    try {
+      const response = await fetch(`${apiBase}/v1/transactions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(JSON.stringify(data));
+      renderResult(data);
+      loadHistory();
+    } catch (err) {
+      $("result").innerHTML = `<div class="err">Request failed: ${err.message}</div>`;
+    }
+  });
+
+  async function loadHistory() {
+    try {
+      const response = await fetch(`${apiBase}/v1/decisions?limit=15`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(JSON.stringify(data));
+      if (!data.decisions || data.decisions.length === 0) {
+        $("history").innerHTML = `<tr><td colspan="8" class="muted">No transactions yet.</td></tr>`;
+        return;
+      }
+      $("history").innerHTML = data.decisions.map((d) => `
+        <tr>
+          <td class="mono">${(d.timestamp || "").replace("T", " ").slice(0, 19)}</td>
+          <td class="mono">${d.transaction_id}</td>
+          <td class="mono">${d.card_token_masked}</td>
+          <td>${Number(d.amount).toFixed(2)} ${d.currency}</td>
+          <td><span class="pill ${pillClass(d.decision)}">${d.decision}</span></td>
+          <td>${Number(d.risk_score).toFixed(3)}</td>
+          <td>${Number(d.latency_ms).toFixed(2)} ms</td>
+          <td>${(d.reasons || []).join(", ")}</td>
+        </tr>`).join("");
+    } catch (err) {
+      $("history").innerHTML = `<tr><td colspan="8" class="err">Could not load decisions: ${err.message}</td></tr>`;
+    }
+  }
+
+  loadHistory();
+</script>
+</body>
+</html>

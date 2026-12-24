@@ -1,0 +1,217 @@
+name: Fraud API CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+  FRONTEND_BUCKET: ${{ vars.FRONTEND_BUCKET }}
+  API_BASE_URL: ${{ vars.API_BASE_URL }}
+
+jobs:
+  test:
+    name: Test, smoke test and load sanity
+    runs-on: ubuntu-latest
+    env:
+      FRAUD_OFFLINE: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r app/requirements.txt
+
+      - name: Static syntax check
+        run: python -m compileall -q app lambda scripts
+
+      - name: Run unit and API tests (pytest + JUnit)
+        run: pytest -q app/tests --junitxml=test-results.xml
+
+      - name: Smoke test the live FastAPI server
+        run: |
+          set -euo pipefail
+          FRAUD_OFFLINE=1 python -m uvicorn main:app --app-dir app --host 127.0.0.1 --port 8000 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:8000/health && break || sleep 1
+          done
+          python3 - <<'PY'
+          import json, urllib.request
+          health = json.load(urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=5))
+          assert health["status"] == "ok", health
+          payload = {
+              "card_token": "tok_visa_4242",
+              "amount": 24.99,
+              "currency": "USD",
+              "country": "US",
+              "channel": "pos",
+              "merchant_category": "grocery",
+          }
+          req = urllib.request.Request(
+              "http://127.0.0.1:8000/v1/transactions",
+              data=json.dumps(payload).encode(),
+              headers={"Content-Type": "application/json"},
+              method="POST",
+          )
+          body = json.load(urllib.request.urlopen(req, timeout=5))
+          assert body["decision"] == "approve", body
+          assert body["latency_ms"] < 50, body
+          print("SMOKE OK", body["transaction_id"], body["decision"], f'{body["latency_ms"]} ms')
+          PY
+          python3 scripts/simulate_transactions.py --url http://127.0.0.1:8000 --count 12 --p95-limit-ms 50
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results.xml
+
+  deploy:
+    name: Build image and deploy to AWS
+    needs: test
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: fraud-deploy-main
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate repository variables
+        env:
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          REQUIRE_ALL: "1"
+        run: |
+          for name in AWS_REGION AWS_DEPLOY_ROLE_ARN ECR_REPOSITORY FRONTEND_BUCKET API_BASE_URL; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing GitHub repository variable ${name}"
+              exit 1
+            fi
+          done
+
+      - name: Configure AWS credentials (OIDC, no static keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: github-actions-fraud-${{ github.run_id }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, tag and push container image
+        run: |
+          set -euo pipefail
+          IMAGE_TAG="${GITHUB_SHA::12}"
+          REGISTRY="${{ steps.login-ecr.outputs.registry }}"
+          IMAGE="${REGISTRY}/${ECR_REPOSITORY}:${IMAGE_TAG}"
+          LATEST="${REGISTRY}/${ECR_REPOSITORY}:latest"
+          docker build -t "${IMAGE}" -t "${LATEST}" app
+          docker push "${IMAGE}"
+          docker push "${LATEST}"
+          echo "IMAGE=${IMAGE}" >> "${GITHUB_ENV}"
+          echo "LATEST=${LATEST}" >> "${GITHUB_ENV}"
+          echo "IMAGE_TAG=${IMAGE_TAG}" >> "${GITHUB_ENV}"
+
+      - name: Deploy to private app instances through SSM
+        run: |
+          set -euo pipefail
+          INSTANCE_IDS="$(aws ec2 describe-instances \
+            --filters "Name=tag:Project,Values=fraud" "Name=tag:Tier,Values=App" "Name=instance-state-name,Values=running" \
+            --query 'Reservations[].Instances[].InstanceId' --output text)"
+          if [ -z "${INSTANCE_IDS}" ] || [ "${INSTANCE_IDS}" = "None" ]; then
+            echo "::error::No running app instances tagged Project=fraud,Tier=App"
+            exit 1
+          fi
+          echo "Target instances: ${INSTANCE_IDS}"
+          PARAMS="$(python3 - "${LATEST}" <<'PY'
+          import json, sys
+          image = sys.argv[1]
+          registry = image.split("/")[0]
+          commands = [
+              "set -euxo pipefail",
+              "source /opt/fraud/app.env",
+              f"aws ecr get-login-password --region \"${{AWS_REGION}}\" | docker login --username AWS --password-stdin \"{registry}\"",
+              f"docker pull {image}",
+              "docker rm -f fraud-api || true",
+              f"docker run -d --restart always --name fraud-api --env-file /opt/fraud/app.env -p 8000:8000 --log-driver awslogs --log-opt awslogs-region=\"${{AWS_REGION}}\" --log-opt awslogs-group=/fraud/api --log-opt awslogs-stream-prefix=app {image}",
+              "for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8000/health && break || sleep 2; done",
+          ]
+          print(json.dumps({"commands": commands}))
+          PY
+          )"
+          COMMAND_ID="$(aws ssm send-command \
+            --document-name "AWS-RunShellScript" \
+            --targets "Key=tag:Project,Values=fraud" "Key=tag:Tier,Values=App" \
+            --comment "Deploy ${GITHUB_SHA::12}" \
+            --parameters "${PARAMS}" \
+            --query 'Command.CommandId' --output text)"
+          echo "SSM command id: ${COMMAND_ID}"
+          STATUS="Pending"
+          for _ in $(seq 1 36); do
+            STATUS="$(aws ssm list-command-invocations --command-id "${COMMAND_ID}" \
+              --details --query 'CommandInvocations[].Status' --output text 2>/dev/null || echo Pending)"
+            echo "SSM status: ${STATUS}"
+            if echo "${STATUS}" | grep -qE 'Pending|InProgress|Delayed'; then
+              sleep 5
+            else
+              break
+            fi
+          done
+          aws ssm list-command-invocations --command-id "${COMMAND_ID}" --details \
+            --query 'CommandInvocations[].{Instance:InstanceId,Status:Status,Output:CommandPlugins[0].Output}' \
+            --output table
+          if ! echo "${STATUS}" | grep -qw 'Success'; then
+            echo "::error::SSM deployment failed"
+            exit 1
+          fi
+
+      - name: Post-deploy smoke test through the public endpoint
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 20); do
+            curl -fsS "${API_BASE_URL}/health" && break || sleep 4
+          done
+          curl -fsS -X POST "${API_BASE_URL}/v1/transactions" \
+            -H "Content-Type: application/json" \
+            -d '{"card_token":"tok_visa_4242","amount":24.99,"currency":"USD","country":"US","channel":"pos","merchant_category":"grocery","merchant_id":"M-CI"}' \
+            | tee response.json
+          python3 - <<'PY'
+          import json
+          body = json.load(open("response.json"))
+          assert body["decision"] == "approve", body
+          assert body["latency_ms"] < 50, body
+          print("POST-DEPLOY SMOKE OK", body["transaction_id"], f'{body["latency_ms"]} ms')
+          PY
+
+      - name: Publish frontend to S3
+        run: |
+          set -euo pipefail
+          sed "s|__API_BASE_URL__|${API_BASE_URL}|g" client/index.html > /tmp/index.html
+          aws s3 cp /tmp/index.html "s3://${FRONTEND_BUCKET}/index.html" \
+            --content-type "text/html; charset=utf-8" --cache-control "no-cache"
+          echo "Frontend updated: http://${FRONTEND_BUCKET}.s3-website-${AWS_REGION}.amazonaws.com"
