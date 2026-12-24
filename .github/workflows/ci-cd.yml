@@ -196,6 +196,10 @@ jobs:
           for _ in $(seq 1 20); do
             curl -fsS "${API_BASE_URL}/health" && break || sleep 4
           done
+          # Warm up DynamoDB TLS connection pool after container start before measuring steady-state latency
+          curl -fsS -o /dev/null -X POST "${API_BASE_URL}/v1/transactions" \
+            -H "Content-Type: application/json" \
+            -d '{"card_token":"tok_visa_4242","amount":10.00,"currency":"USD","country":"US","channel":"pos","merchant_category":"grocery","merchant_id":"M-WARM"}' || true
           curl -fsS -X POST "${API_BASE_URL}/v1/transactions" \
             -H "Content-Type: application/json" \
             -d '{"card_token":"tok_visa_4242","amount":24.99,"currency":"USD","country":"US","channel":"pos","merchant_category":"grocery","merchant_id":"M-CI"}' \
