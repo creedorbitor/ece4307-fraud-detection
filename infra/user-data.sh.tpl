@@ -32,5 +32,5 @@ docker run -d --restart always --name fraud-api \
   --log-driver awslogs \
   --log-opt awslogs-region=__AWS_REGION__ \
   --log-opt awslogs-group=/fraud/api \
-  --log-opt awslogs-stream-prefix=app \
+  --log-opt awslogs-stream="app-$(hostname -s)" \
   __ECR_URI__:bootstrap

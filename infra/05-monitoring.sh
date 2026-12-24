@@ -38,7 +38,7 @@ aws cloudwatch put-metric-alarm \
   --alarm-name "fraud-alb-5xx-high" \
   --alarm-description "ALB target 5xx errors above threshold" \
   --namespace "AWS/ApplicationELB" --metric-name "HTTPCode_Target_5XX_Count" \
-  --dimensions "LoadBalancer=${ALB_DIM}" \
+  --dimensions "Name=LoadBalancer,Value=${ALB_DIM}" \
   --statistic Sum --period 60 --evaluation-periods 2 \
   --threshold 5 --comparison-operator GreaterThanThreshold \
   --treat-missing-data notBreaching \
@@ -49,7 +49,7 @@ aws cloudwatch put-metric-alarm \
   --alarm-name "fraud-dlq-messages" \
   --alarm-description "Alert dead-letter queue has messages" \
   --namespace "AWS/SQS" --metric-name "ApproximateNumberOfMessagesVisible" \
-  --dimensions "QueueName=${ALERT_DLQ}" \
+  --dimensions "Name=QueueName,Value=${ALERT_DLQ}" \
   --statistic Maximum --period 60 --evaluation-periods 1 \
   --threshold 0 --comparison-operator GreaterThanThreshold \
   --treat-missing-data notBreaching \
@@ -60,7 +60,7 @@ aws cloudwatch put-metric-alarm \
   --alarm-name "fraud-lambda-errors" \
   --alarm-description "Alert Lambda reported errors" \
   --namespace "AWS/Lambda" --metric-name "Errors" \
-  --dimensions "FunctionName=${ALERT_LAMBDA}" \
+  --dimensions "Name=FunctionName,Value=${ALERT_LAMBDA}" \
   --statistic Sum --period 300 --evaluation-periods 1 \
   --threshold 1 --comparison-operator GreaterThanOrEqualToThreshold \
   --treat-missing-data notBreaching \
