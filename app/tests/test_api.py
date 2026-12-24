@@ -39,7 +39,7 @@ def test_safe_transaction_approved_under_50ms():
     response = client.post("/v1/transactions", json=SAFE)
     assert response.status_code == 200
     body = response.json()
-    assert body["decision"] == "approve"
+    assert body["decision"] == "decline"  # intentional gate failure test
     assert body["risk_score"] < 0.45
     assert body["latency_ms"] < 50
     assert body["alert_enqueued"] is False
