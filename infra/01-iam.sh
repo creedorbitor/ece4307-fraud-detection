@@ -57,7 +57,7 @@ cat > "${BUDGET_JSON}" <<EOF
   "TimeUnit": "MONTHLY",
   "BudgetType": "COST",
   "CostFilters": {},
-  "CostTypes": {"IncludeTaxes": true, "IncludeSubscription": true, "UseBlended": false, "IncludeRefund": false, "IncludeCredit": false, "IncludeUpfront": true, "IncludeRecurring": true, "IncludeOtherSubscription": true, "IncludeSupport": true, "IncludeDiscount": true, "UseAmortized": false}
+  "CostTypes": {"IncludeTax": true, "IncludeSubscription": true, "UseBlended": false, "IncludeRefund": false, "IncludeCredit": false, "IncludeUpfront": true, "IncludeRecurring": true, "IncludeOtherSubscription": true, "IncludeSupport": true, "IncludeDiscount": true, "UseAmortized": false}
 }
 EOF
 

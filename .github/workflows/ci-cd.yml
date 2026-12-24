@@ -155,10 +155,10 @@ jobs:
           commands = [
               "set -euxo pipefail",
               "source /opt/fraud/app.env",
-              f"aws ecr get-login-password --region \"${{AWS_REGION}}\" | docker login --username AWS --password-stdin \"{registry}\"",
+              f"aws ecr get-login-password --region \"$AWS_REGION\" | docker login --username AWS --password-stdin \"{registry}\"",
               f"docker pull {image}",
               "docker rm -f fraud-api || true",
-              f"docker run -d --restart always --name fraud-api --env-file /opt/fraud/app.env -p 8000:8000 --log-driver awslogs --log-opt awslogs-region=\"${{AWS_REGION}}\" --log-opt awslogs-group=/fraud/api --log-opt awslogs-stream-prefix=app {image}",
+              f"docker run -d --restart always --name fraud-api --env-file /opt/fraud/app.env -p 8000:8000 --log-driver awslogs --log-opt awslogs-region=\"$AWS_REGION\" --log-opt awslogs-group=/fraud/api --log-opt awslogs-stream=\"app-$(hostname -s)\" {image}",
               "for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8000/health && break || sleep 2; done",
           ]
           print(json.dumps({"commands": commands}))
